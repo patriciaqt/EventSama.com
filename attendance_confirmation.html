@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Confirmation</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="dashboard-body">
+    <header class="dashboard-header">
+        <h1>Attendance Confirmation</h1>
+        <div>
+            <span id="userInfo"></span>
+            <button id="backBtn" class="btn-secondary">Back to Dashboard</button>
+        </div>
+    </header>
+    <main class="section">
+        <div id="confirmationMessage" class="confirmation-message">
+            <!-- Attendance confirmation will be shown here -->
+        </div>
+    </main>
+    <footer>
+        <p>&copy; 2025 - 2026 Barangay Pinagsama.</p>
+    </footer>
+
+    <script>
+        // Get current user
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('userInfo').textContent = `Welcome, ${currentUser.name} (${currentUser.role})`;
+
+        // Back button
+        document.getElementById('backBtn').addEventListener('click', () => {
+            window.location.href = 'dashboard.html';
+        });
+
+        // Get event from URL
+        const params = new URLSearchParams(window.location.search);
+        const eventId = params.get('event');
+
+        const events = JSON.parse(localStorage.getItem('events')) || [];
+        const attendance = JSON.parse(localStorage.getItem('attendance')) || {};
+
+        const event = events.find(e => e.id == eventId);
+        const confirmationDiv = document.getElementById('confirmationMessage');
+
+        if (!event) {
+            confirmationDiv.innerHTML = `<p>❌ Event not found.</p>`;
+        } else {
+            const attendees = attendance[eventId] || [];
+            const userAttended = attendees.includes(currentUser.email);
+
+            confirmationDiv.innerHTML = `
+                <h2>${event.name} (${event.date})</h2>
+                <p>${event.desc || ''}</p>
+                <p>Status: ${userAttended ? '✅ Your attendance has been recorded!' : '⚠️ Attendance not found.'}</p>
+                <p>Total Attendees for this event: ${attendees.length}</p>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Barangay Pinagsama</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.3/qrcode.min.js"></script>
+</head>
+<body class="dashboard-body">
+    <header class="dashboard-header">
+        <h1>Dashboard - Barangay Pinagsama</h1>
+        <div>
+            <span id="userInfo"></span>
+            <button id="logoutBtn" class="btn-secondary">Logout</button>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="dashboard-nav" id="navBar">
+        <button id="eventsTab" class="nav-btn active">Events</button>
+        <button id="recordsTab" class="nav-btn">Records</button>
+        <button id="reportsTab" class="nav-btn">Reports</button>
+        <button id="adminTab" class="nav-btn">Admin Panel</button>
+    </nav>
+
+    <main id="dashboardContent">
+        <!-- Events Section -->
+        <section id="eventsSection" class="section active">
+            <h2>Events</h2>
+            <div id="officialControls" style="display:none;">
+                <form id="eventForm">
+                    <input type="text" id="eventName" placeholder="Event Name" required>
+                    <input type="date" id="eventDate" required>
+                    <textarea id="eventDesc" placeholder="Description"></textarea>
+                    <button type="submit">Add Event</button>
+                </form>
+            </div>
+            <div id="eventList"></div>
+        </section>
+
+        <!-- QR Code Modal -->
+        <div id="qrModal" class="qr-modal">
+            <div class="qr-modal-content">
+                <span id="qrClose" class="qr-close">&times;</span>
+                <h3>Scan to Mark Attendance</h3>
+                <canvas id="qrCanvas"></canvas>
+            </div>
+        </div>
+
+        <!-- Attendance Section -->
+        <section id="attendanceSection" class="section">
+            <h2>Mark Attendance</h2>
+            <select id="eventSelect"></select>
+            <div id="qrContainer"></div>
+            <p id="attendanceStatus"></p>
+        </section>
+
+        <!-- Records Section -->
+        <section id="recordsSection" class="section">
+            <h2>Participant Records</h2>
+            <div id="officialRecordsControls" style="display:none;">
+                <label for="participantEventSelect">Select Event:</label>
+                <select id="participantEventSelect">
+                    <option value="">Select Event</option>
+                </select>
+                <form id="recordForm">
+                    <input type="text" id="participantName" placeholder="Name" required>
+                    <input type="email" id="participantEmail" placeholder="Email" required>
+                    <button type="submit">Add Participant</button>
+                </form>
+            </div>
+            <div id="recordList"></div>
+        </section>
+
+        <!-- Reports Section -->
+        <section id="reportsSection" class="section">
+            <h2>Reports</h2>
+            <select id="reportEventSelect"></select>
+            <button id="generateReportBtn">Generate Report</button>
+            <div id="reportOutput"></div>
+        </section>
+
+        <!-- Admin Panel Section -->
+        <section id="adminSection" class="section">
+            <h2>Admin Panel - Pending Officials</h2>
+            <div id="pendingOfficialsList"></div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p>2025 - 2026 Barangay Pinagsama</p>
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) window.location.href = 'login.html';
+        document.getElementById('userInfo').textContent = `Welcome, ${currentUser.name} (${currentUser.role})`;
+
+        if (currentUser.role !== 'official') {
+            document.getElementById('officialControls').style.display = 'none';
+            document.getElementById('officialRecordsControls').style.display = 'none';
+            document.getElementById('recordsTab').style.display = 'none';
+            document.getElementById('reportsTab').style.display = 'none';
+            document.getElementById('adminTab').style.display = 'none';
+        }
+
+        if (currentUser.role === 'admin') {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.id !== 'adminTab') btn.style.display = 'none';
+            });
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(btn.id.replace('Tab','Section')).classList.add('active');
+
+                const section = btn.id.replace('Tab','');
+                if(section==='events') loadEvents();
+                if(section==='attendance') loadAttendance();
+                if(section==='records') loadRecords();
+                if(section==='reports') loadReports();
+                if(section==='admin') loadPendingOfficials();
+            });
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'login.html';
+        });
+
+        loadEvents();
+
+        function loadPendingOfficials() {
+            const container = document.getElementById('pendingOfficialsList');
+            const pendingOfficials = JSON.parse(localStorage.getItem('pendingOfficials')) || [];
+            container.innerHTML = '';
+            if(pendingOfficials.length===0){
+                container.innerHTML='<p>No pending officials.</p>';
+                return;
+            }
+            pendingOfficials.forEach((user,index)=>{
+                const div=document.createElement('div');
+                div.innerHTML=`${user.name} (${user.email}) <button onclick="approveOfficial(${index})">Approve</button>`;
+                container.appendChild(div);
+            });
+        }
+
+        window.approveOfficial = function(index){
+            const pendingOfficials = JSON.parse(localStorage.getItem('pendingOfficials')) || [];
+            if(!pendingOfficials[index]) return;
+            const user = pendingOfficials.splice(index,1)[0];
+            const allUsers = JSON.parse(localStorage.getItem('users')) || [];
+            allUsers.push(user);
+            localStorage.setItem('users',JSON.stringify(allUsers));
+            localStorage.setItem('pendingOfficials',JSON.stringify(pendingOfficials));
+            loadPendingOfficials();
+            alert(`${user.name} approved as official.`);
+        }
+    </script>
+</body>
+</html>
